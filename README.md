@@ -1,4 +1,4 @@
-# Simple SQLite3 Source integration for Unreal Engine 4
+# Simple SQLite3 Source integration for Unreal Engine 5
 
 Based on [SQLite3UE4 Plugin by Jussi Saarivirta & KhArtNJava](https://github.com/KhArtNJava/SQLite3UE4/) but with compiling SQLite3 as part of the module code, this opens up compiling it (hopefully) on all platforms without any extra process.
 
@@ -10,13 +10,15 @@ SQLite3UE4 integrates sqlite3 as a ThirdParty module, which leads to a chain of 
 
 # Tested on ...
 
-**WARNING** The test is so far just compile test (this is all new, updates following regulary)
+**WARNING** The test is so far just a compile test.
 
-Windows x64 **WORKS**, Android **WORKS**
+Windows x64 **COMPILES** on Unreal Engine 5.7. Android and other platforms are not yet re-tested since the move to Unreal Engine 5.
 
 # Installation
 
-Copy this plugin (like Download as ZIP) into the folder **Plugins/CISQLite3** on your project and a start of the project should compile the plugin automatically, if the project is C++. If you don't have a C++ project, then you can just make one for the sole purpose of compiling this plugin. Alternative you can install it as Engine Plugin in the Engine Plugins directory (like **Epic Games/4.12/Engine/Plugins/Runtime/CISQLite3**).
+Copy this plugin (like Download as ZIP) into the folder **Plugins/CISQLite3** on your project and a start of the project should compile the plugin automatically, if the project is C++. If you don't have a C++ project, then you can just make one for the sole purpose of compiling this plugin. Alternative you can install it as Engine Plugin in the Engine Plugins directory (like **Epic Games/UE_5.7/Engine/Plugins/Runtime/CISQLite3**).
+
+The plugin targets Unreal Engine 5. The old Unreal Engine 4 code is no longer maintained, but stays available in the git history.
 
 # Usage
 
