@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "CISQLite3.h"
 #include "Misc/Paths.h"
+#include "HAL/PlatformFile.h"
 #include "HAL/PlatformFileManager.h"
 #include "UObject/Class.h"
 #include "UObject/UnrealType.h"
@@ -58,7 +59,7 @@ bool USQLiteDatabase::GetDataIntoObject(const FString& DatabaseName, const FStri
 	// Check input validness.
 	//////////////////////////////////////////////////////////////////////////
 
-	if (ObjectToPopulate == NULL)
+	if (ObjectToPopulate == nullptr)
 	{
 		LOGSQLITE(Error, TEXT("ObjectToPopulate needs to be set to get any results!"));
 		return false;
@@ -115,7 +116,7 @@ bool USQLiteDatabase::GetDataIntoObjectBP(const FSQLiteDatabaseReference& DataSo
 	// Check input validness.
 	//////////////////////////////////////////////////////////////////////////
 
-	if (ObjectToPopulate == NULL)
+	if (ObjectToPopulate == nullptr)
 	{
 		LOGSQLITE(Error, TEXT("ObjectToPopulate needs to be set to get any results!"));
 		return false;
@@ -348,11 +349,27 @@ FString USQLiteDatabase::ConstructQuery(TArray<FString> Tables, TArray<FString> 
 void USQLiteDatabase::PrepareStatement(const FString* DatabaseName, const FString* Query, sqlite3** Db, int32** SqlReturnCode,
 	sqlite3_stmt** PreparedStatement) {
 
-	int32 i = sqlite3_open(TCHAR_TO_UTF8(*Databases[**DatabaseName]), Db);
+	*Db = nullptr;
+	*PreparedStatement = nullptr;
 
-	**SqlReturnCode = i;
+	const FString* Filename = Databases.Find(**DatabaseName);
+	if (Filename == nullptr)
+	{
+		LOGSQLITE(Error, *FString::Printf(TEXT("PrepareStatement - database '%s' is not registered."), **DatabaseName));
+		**SqlReturnCode = SQLITE_CANTOPEN;
+		return;
+	}
 
-	**SqlReturnCode = sqlite3_prepare_v2(*Db, TCHAR_TO_UTF8(**Query), -1, PreparedStatement, NULL);
+	int32 i = sqlite3_open(TCHAR_TO_UTF8(**Filename), Db);
+
+	if (i != SQLITE_OK)
+	{
+		// *Db is still valid for sqlite3_errmsg and must be closed by the caller.
+		**SqlReturnCode = i;
+		return;
+	}
+
+	**SqlReturnCode = sqlite3_prepare_v2(*Db, TCHAR_TO_UTF8(**Query), -1, PreparedStatement, nullptr);
 }
 
 //--------------------------------------------------------------------------------------------------------------
@@ -467,31 +484,42 @@ bool USQLiteDatabase::Vacuum(const FString DatabaseName)
 bool USQLiteDatabase::ExecSql(const FString DatabaseName, const FString Query) {
 	//LOGSQLITE(Warning, *query);
 
+	const FString* Filename = Databases.Find(DatabaseName);
+	if (Filename == nullptr)
+	{
+		LOGSQLITE(Error, *FString::Printf(TEXT("ExecSql - database '%s' is not registered."), *DatabaseName));
+		return false;
+	}
+
 	bool execStatus = false;
 
-	char *zErrMsg = 0;
-	sqlite3 *db;
+	char* zErrMsg = nullptr;
+	sqlite3* db = nullptr;
 
-	ANSICHAR* dbNameAsUtf8 = TCHAR_TO_UTF8(*Databases[DatabaseName]);
-	int32 i = sqlite3_open(dbNameAsUtf8, &db);
+	int32 i = sqlite3_open(TCHAR_TO_UTF8(**Filename), &db);
 
-	if (i == SQLITE_OK){
+	if (i == SQLITE_OK)
+	{
+		int32 k = sqlite3_exec(db, TCHAR_TO_UTF8(*Query), nullptr, nullptr, &zErrMsg);
 
-		int32 k = sqlite3_exec(db, TCHAR_TO_UTF8(*Query), NULL, 0, &zErrMsg);
-
-		if (i == SQLITE_OK){
+		if (k == SQLITE_OK)
+		{
 			execStatus = true;
 		}
-		else {
-			LOGSQLITE(Warning, TEXT("CreateTable - Query Exec Failed.."));
+		else
+		{
+			LOGSQLITE(Warning, *FString::Printf(TEXT("ExecSql - Query Exec Failed: %s"),
+				zErrMsg != nullptr ? *FString(UTF8_TO_TCHAR(zErrMsg)) : TEXT("unknown error")));
+			sqlite3_free(zErrMsg);
 		}
-
-
 	}
-	else {
-		LOGSQLITE(Warning, TEXT("CreateTable - DB Open failed.."));
+	else
+	{
+		LOGSQLITE(Warning, *FString::Printf(TEXT("ExecSql - DB Open failed: %s"),
+			db != nullptr ? *FString(UTF8_TO_TCHAR(sqlite3_errmsg(db))) : TEXT("unknown error")));
 	}
 
+	// Close even after a failed open: sqlite3_open hands back a handle that must be released.
 	sqlite3_close(db);
 
 	return execStatus;
@@ -560,35 +588,35 @@ bool USQLiteDatabase::DropIndex(const FString DatabaseName, const FString IndexN
 bool USQLiteDatabase::IsTableExists(const FString DatabaseName, const FString TableName)
 {
 
-	sqlite3* db;
+	sqlite3* db = nullptr;
 	int32 sqlReturnCode = 0;
 	int32* sqlReturnCode1 = &sqlReturnCode;
-	sqlite3_stmt* preparedStatement;
+	sqlite3_stmt* preparedStatement = nullptr;
 
-	FString Query = "SELECT * FROM sqlite_master WHERE type='table' AND name='" + TableName + "';";
+	FString Query = "SELECT * FROM sqlite_master WHERE type='table' AND name=?1;";
 
 	PrepareStatement(&DatabaseName, &Query, &db, &sqlReturnCode1, &preparedStatement);
 	sqlReturnCode = *sqlReturnCode1;
 
+	if (sqlReturnCode == SQLITE_OK)
+	{
+		// Bind the name as UTF-8 text instead of splicing it into the SQL.
+		FTCHARToUTF8 tableNameUtf8(*TableName);
+		sqlReturnCode = sqlite3_bind_text(preparedStatement, 1, tableNameUtf8.Get(), tableNameUtf8.Length(), SQLITE_TRANSIENT);
+	}
+
 	if (sqlReturnCode != SQLITE_OK)
 	{
-		const char* errorMessage = sqlite3_errmsg(db);
-		FString error = "SQL error: " + FString(UTF8_TO_TCHAR(errorMessage));
+		FString error = "SQL error: " + FString(db != nullptr ? UTF8_TO_TCHAR(sqlite3_errmsg(db)) : TEXT("database not available"));
 		LOGSQLITE(Error, *error);
 		LOGSQLITE(Error, *FString::Printf(TEXT("The attempted query was: %s"), *Query));
 		sqlite3_finalize(preparedStatement);
 		sqlite3_close(db);
+		return false;
 	}
 
-	bool tableExists = false;
-
-	for (sqlReturnCode = sqlite3_step(preparedStatement);
-		sqlReturnCode != SQLITE_DONE && sqlReturnCode == SQLITE_ROW;
-		sqlReturnCode = sqlite3_step(preparedStatement))
-	{
-		tableExists = true;
-		break;
-	}
+	// A single row is enough to know the table exists.
+	bool tableExists = sqlite3_step(preparedStatement) == SQLITE_ROW;
 
 	//////////////////////////////////////////////////////////////////////////
 	// Release the statement and close the connection
@@ -636,18 +664,17 @@ SQLiteQueryResult USQLiteDatabase::RunQueryAndGetResults(FString DatabaseName, F
 {
 	SQLiteQueryResult result;
 
-	sqlite3* db;
+	sqlite3* db = nullptr;
 	int32 sqlReturnCode = 0;
 	int32* sqlReturnCode1 = &sqlReturnCode;
-	sqlite3_stmt* preparedStatement;
+	sqlite3_stmt* preparedStatement = nullptr;
 
 	PrepareStatement(&DatabaseName, &Query, &db, &sqlReturnCode1, &preparedStatement);
 	sqlReturnCode = *sqlReturnCode1;
 
 	if (sqlReturnCode != SQLITE_OK)
 	{
-		const char* errorMessage = sqlite3_errmsg(db);
-		FString error = "SQL error: " + FString(UTF8_TO_TCHAR(errorMessage));
+		FString error = "SQL error: " + FString(db != nullptr ? UTF8_TO_TCHAR(sqlite3_errmsg(db)) : TEXT("database not available"));
 		LOGSQLITE(Error, *error);
 		LOGSQLITE(Error, *FString::Printf(TEXT("The attempted query was: %s"), *Query));
 		result.ErrorMessage = error;
@@ -732,33 +759,33 @@ void USQLiteDatabase::AssignResultsToObjectProperties(const SQLiteResultValue& R
 
 			if (field.Type == SQLiteResultValueTypes::Integer)
 			{
-				FInt64Property* int64prop = NULL;
-				FIntProperty* int32prop = NULL;
-				FInt16Property* int16prop = NULL;
-				FInt8Property* int8prop = NULL;
-				FBoolProperty* boolProp = NULL;
+				FInt64Property* int64prop = nullptr;
+				FIntProperty* int32prop = nullptr;
+				FInt16Property* int16prop = nullptr;
+				FInt8Property* int8prop = nullptr;
+				FBoolProperty* boolProp = nullptr;
 
-				if ((int64prop = CastField<FInt64Property>(targetProperty)) != NULL)
+				if ((int64prop = CastField<FInt64Property>(targetProperty)) != nullptr)
 				{
 					int64prop->SetPropertyValue_InContainer(ObjectToPopulate, field.IntValue);
 					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%d'"), *field.Name, field.IntValue));
 				}
-				else if ((int32prop = CastField<FIntProperty>(targetProperty)) != NULL)
+				else if ((int32prop = CastField<FIntProperty>(targetProperty)) != nullptr)
 				{
 					int32prop->SetPropertyValue_InContainer(ObjectToPopulate, (int32)field.IntValue);
 					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%d'"), *field.Name, field.IntValue));
 				}
-				else if ((int16prop = CastField<FInt16Property>(targetProperty)) != NULL)
+				else if ((int16prop = CastField<FInt16Property>(targetProperty)) != nullptr)
 				{
 					int16prop->SetPropertyValue_InContainer(ObjectToPopulate, (int16)field.IntValue);
 					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%d'"), *field.Name, field.IntValue));
 				}
-				else if ((int8prop = CastField<FInt8Property>(targetProperty)) != NULL)
+				else if ((int8prop = CastField<FInt8Property>(targetProperty)) != nullptr)
 				{
 					int8prop->SetPropertyValue_InContainer(ObjectToPopulate, (int8)field.IntValue);
 					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%d'"), *field.Name, field.IntValue));
 				}
-				else if ((boolProp = CastField<FBoolProperty>(targetProperty)) != NULL)
+				else if ((boolProp = CastField<FBoolProperty>(targetProperty)) != nullptr)
 				{
 					boolProp->SetPropertyValue_InContainer(ObjectToPopulate, field.IntValue > 0);
 					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%d'"), *field.Name, field.IntValue));
@@ -767,14 +794,14 @@ void USQLiteDatabase::AssignResultsToObjectProperties(const SQLiteResultValue& R
 
 			else if (field.Type == SQLiteResultValueTypes::Float)
 			{
-				FDoubleProperty* doubleProp = NULL;
-				FFloatProperty* floatProp = NULL;
-				if ((doubleProp = CastField<FDoubleProperty>(targetProperty)) != NULL)
+				FDoubleProperty* doubleProp = nullptr;
+				FFloatProperty* floatProp = nullptr;
+				if ((doubleProp = CastField<FDoubleProperty>(targetProperty)) != nullptr)
 				{
 					doubleProp->SetPropertyValue_InContainer(ObjectToPopulate, field.DoubleValue);
 					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%f'"), *field.Name, field.DoubleValue));
 				}
-				else if ((floatProp = CastField<FFloatProperty>(targetProperty)) != NULL)
+				else if ((floatProp = CastField<FFloatProperty>(targetProperty)) != nullptr)
 				{
 					floatProp->SetPropertyValue_InContainer(ObjectToPopulate, (float)field.DoubleValue);
 					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%f'"), *field.Name, field.DoubleValue));
@@ -783,8 +810,8 @@ void USQLiteDatabase::AssignResultsToObjectProperties(const SQLiteResultValue& R
 
 			else if (field.Type == SQLiteResultValueTypes::Text)
 			{
-				FStrProperty* strProp = NULL;
-				if ((strProp = CastField<FStrProperty>(targetProperty)) != NULL)
+				FStrProperty* strProp = nullptr;
+				if ((strProp = CastField<FStrProperty>(targetProperty)) != nullptr)
 				{
 					strProp->SetPropertyValue_InContainer(ObjectToPopulate, field.StringValue);
 					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%s'"), *field.Name, *field.StringValue.Mid(0, 64)));
