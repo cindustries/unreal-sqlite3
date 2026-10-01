@@ -57,7 +57,7 @@ struct CISQLITE3_API FSQLiteQueryResult
 
 	/** Was the query successful or not */
 	UPROPERTY(BlueprintReadOnly, Category = "SQLite Query Result")
-		bool Success;
+		bool Success = false;
 
 	/** If the query was unsuccessful a human readable error message will be populated here */
 	UPROPERTY(BlueprintReadOnly, Category = "SQLite Query Result")
@@ -95,7 +95,7 @@ struct SQLiteResultField
 		if (Type == SQLiteResultValueTypes::Text)
 			return StringValue;
 		else if (Type == SQLiteResultValueTypes::Integer)
-			return FString::Printf(TEXT("%i"), IntValue);
+			return FString::Printf(TEXT("%lld"), IntValue);
 		else if (Type == SQLiteResultValueTypes::Float)
 			return FString::Printf(TEXT("%f"), DoubleValue);
 

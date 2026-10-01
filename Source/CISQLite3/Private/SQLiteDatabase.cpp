@@ -201,13 +201,13 @@ bool USQLiteDatabase::IsDatabaseRegistered(FString DatabaseName)
 
 bool USQLiteDatabase::CanOpenDatabase(FString DatabaseFilename)
 {
-	sqlite3* db;
-	if (sqlite3_open(TCHAR_TO_ANSI(*DatabaseFilename), &db) == SQLITE_OK)
-	{
-		sqlite3_close(db);
-		return true;
-	}
-	return false;
+	sqlite3* db = nullptr;
+	// sqlite3_open expects a UTF-8 path, same as the other open sites.
+	const bool opened = sqlite3_open(TCHAR_TO_UTF8(*DatabaseFilename), &db) == SQLITE_OK;
+
+	// Close even after a failed open: sqlite3_open hands back a handle that must be released.
+	sqlite3_close(db);
+	return opened;
 }
 
 //--------------------------------------------------------------------------------------------------------------
@@ -768,27 +768,27 @@ void USQLiteDatabase::AssignResultsToObjectProperties(const SQLiteResultValue& R
 				if ((int64prop = CastField<FInt64Property>(targetProperty)) != nullptr)
 				{
 					int64prop->SetPropertyValue_InContainer(ObjectToPopulate, field.IntValue);
-					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%d'"), *field.Name, field.IntValue));
+					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%lld'"), *field.Name, field.IntValue));
 				}
 				else if ((int32prop = CastField<FIntProperty>(targetProperty)) != nullptr)
 				{
 					int32prop->SetPropertyValue_InContainer(ObjectToPopulate, (int32)field.IntValue);
-					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%d'"), *field.Name, field.IntValue));
+					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%lld'"), *field.Name, field.IntValue));
 				}
 				else if ((int16prop = CastField<FInt16Property>(targetProperty)) != nullptr)
 				{
 					int16prop->SetPropertyValue_InContainer(ObjectToPopulate, (int16)field.IntValue);
-					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%d'"), *field.Name, field.IntValue));
+					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%lld'"), *field.Name, field.IntValue));
 				}
 				else if ((int8prop = CastField<FInt8Property>(targetProperty)) != nullptr)
 				{
 					int8prop->SetPropertyValue_InContainer(ObjectToPopulate, (int8)field.IntValue);
-					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%d'"), *field.Name, field.IntValue));
+					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%lld'"), *field.Name, field.IntValue));
 				}
 				else if ((boolProp = CastField<FBoolProperty>(targetProperty)) != nullptr)
 				{
 					boolProp->SetPropertyValue_InContainer(ObjectToPopulate, field.IntValue > 0);
-					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%d'"), *field.Name, field.IntValue));
+					LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' was set to '%lld'"), *field.Name, field.IntValue));
 				}
 			}
 
