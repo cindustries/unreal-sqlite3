@@ -185,7 +185,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SQLite|Query", meta = (DisplayName = "Is table exists?"))
 		static bool IsTableExists(const FString DatabaseName, const FString TableName);
 
-	/** Insert rows into table */
+	/** Insert rows into table. Values are bound as parameters; a non-TEXT field whose value is NULL inserts SQL NULL. */
 	UFUNCTION(BlueprintCallable, Category = "SQLite|Query", meta = (DisplayName = "Insert Rows Into Table"))
 		static void InsertRowsIntoTable(const FString DatabaseName, const FString TableName, TArray<FSQLiteTableRowSimulator> rowsOfFields);
 

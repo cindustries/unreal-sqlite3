@@ -35,7 +35,8 @@ public:
 	UFUNCTION(BlueprintPure, meta = (DisplayName = "Query End", CompactNodeTitle = ")"), Category = "SQLite|Query")
 		static FSQLiteQueryLogicExpectedNode QueryEnd(const FSQLiteQueryLogicExpectedNode& LastQueryTerm);
 
-	/** A query term. Basically creating a "Key <operator> Value" comparison. */
+	/** A query term. Basically creating a "Key <operator> Value" comparison.
+	*   Value is always inserted as an escaped SQL string literal; Field and Operator are inserted as written. */
 	UFUNCTION(BlueprintPure, meta = (DisplayName = "Query Term"), Category = "SQLite|Query")
 		static FSQLiteQueryLogicExpectedNode QueryTerm(const FSQLiteQueryTermExpectedNode& LogicOperation, FString Field, FString Operator, FString Value);
 

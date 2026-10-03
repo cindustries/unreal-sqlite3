@@ -6,6 +6,7 @@
 #include "HAL/PlatformFileManager.h"
 #include "UObject/Class.h"
 #include "UObject/UnrealType.h"
+#include "SQLiteQuoting.h"
 
 #define LOGSQLITE(verbosity, text) UE_LOG(LogDatabase, verbosity, TEXT("SQLite: %s"), text)
 
@@ -383,44 +384,38 @@ FSQLiteTable USQLiteDatabase::CreateTable(const FString DatabaseName, const FStr
 	t.Fields = Fields;
 	t.PK = PK;
 
-	FString query = "";
-	query += "CREATE TABLE IF NOT EXISTS ";
-	query += TableName;
-	query += "(";
-
-	bool singlePrimaryKeyExists = false;
+	// Field definitions come from the column type nodes, which quote the column name.
+	TArray<FString> definitions;
+	bool columnPrimaryKeyExists = false;
 
 	for (const FSQLiteTableField& field : Fields)
 	{
-		if (field.ResultStr.Len() > 2) {
-
-			if (field.ResultStr.Contains("PRIMARY KEY")) {
-				singlePrimaryKeyExists = true;
+		if (field.ResultStr.Len() > 2)
+		{
+			if (field.ResultStr.Contains(TEXT("PRIMARY KEY")))
+			{
+				columnPrimaryKeyExists = true;
 			}
-
-			query += field.ResultStr + ", ";
-
+			definitions.Add(field.ResultStr);
 		}
-
 	}
 
-	if (singlePrimaryKeyExists) {
-		query = query.Left(query.Len() - 2);
-
-		query += ");";
-	}
-	else {
-		if (PK.ResultStr.Len() > 2) {
-			query += " " + PK.ResultStr + " ";
+	// SQLite allows one primary key per table: a column-level PRIMARY KEY wins over the
+	// table-level PK argument, which would otherwise declare it a second time.
+	if (PK.ResultStr.Len() > 2)
+	{
+		if (columnPrimaryKeyExists)
+		{
+			LOGSQLITE(Warning, *FString::Printf(TEXT("CreateTable - '%s': a field already declares PRIMARY KEY, ignoring the PK argument."), *TableName));
 		}
-		else {
-			query = query.Left(query.Len() - 2);
+		else
+		{
+			definitions.Add(PK.ResultStr);
 		}
-
-		query += ");";
 	}
 
-	//LOGSQLITE(Warning, *query);
+	const FString query = FString::Printf(TEXT("CREATE TABLE IF NOT EXISTS %s (%s);"),
+		*SQLiteQuoting::QuoteIdentifier(TableName), *FString::Join(definitions, TEXT(", ")));
 
 	t.Created = ExecSql(DatabaseName, query);
 
@@ -435,7 +430,7 @@ bool USQLiteDatabase::DropTable(const FString DatabaseName, const FString TableN
 	bool idxCrSts = true;
 
 
-	FString query = "DROP TABLE " + TableName;
+	FString query = "DROP TABLE " + SQLiteQuoting::QuoteIdentifier(TableName);
 
 	//LOGSQLITE(Warning, *query);
 
@@ -452,7 +447,7 @@ bool USQLiteDatabase::TruncateTable(const FString DatabaseName, const FString Ta
 	bool idxCrSts = true;
 
 
-	FString query = "DELETE FROM " + TableName + ";";
+	FString query = "DELETE FROM " + SQLiteQuoting::QuoteIdentifier(TableName) + ";";
 
 	//LOGSQLITE(Warning, *query);
 
@@ -534,7 +529,7 @@ bool USQLiteDatabase::CreateIndexes(const FString DatabaseName, const FString Ta
 	for (const FSQLiteIndex& idx : Indexes)
 	{
 		if (idx.ResultStr.Len() > 2) {
-			FString query = idx.ResultStr.Replace(TEXT("$$$TABLE_NAME$$$"), *TableName);
+			FString query = idx.ResultStr.Replace(TEXT("$$$TABLE_NAME$$$"), *SQLiteQuoting::QuoteIdentifier(TableName));
 
 			//LOGSQLITE(Warning, *query);
 
@@ -557,7 +552,7 @@ bool USQLiteDatabase::CreateIndex(const FString DatabaseName, const FString Tabl
 {
 	bool idxCrSts = true;
 
-	FString query = Index.ResultStr.Replace(TEXT("$$$TABLE_NAME$$$"), *TableName);
+	FString query = Index.ResultStr.Replace(TEXT("$$$TABLE_NAME$$$"), *SQLiteQuoting::QuoteIdentifier(TableName));
 
 	//LOGSQLITE(Warning, *query);
 
@@ -573,7 +568,7 @@ bool USQLiteDatabase::DropIndex(const FString DatabaseName, const FString IndexN
 {
 	bool idxCrSts = true;
 
-	FString query = "DROP INDEX " + IndexName;
+	FString query = "DROP INDEX " + SQLiteQuoting::QuoteIdentifier(IndexName);
 
 	//LOGSQLITE(Warning, *query);
 
@@ -630,32 +625,78 @@ bool USQLiteDatabase::IsTableExists(const FString DatabaseName, const FString Ta
 }
 
 void USQLiteDatabase::InsertRowsIntoTable(const FString DatabaseName, const FString TableName, TArray<FSQLiteTableRowSimulator> rowsOfFields){
-	for (FSQLiteTableRowSimulator row : rowsOfFields) {
-		FString query = "INSERT INTO " + TableName + " (";
-		for (FSQLiteTableField field : row.rowsOfFields) {
-			query += field.FieldName + ", ";
-		}
-
-		query = query.Left(query.Len() - 2);
-
-		query = query + ") VALUES (";
-		for (FSQLiteTableField field : row.rowsOfFields) {
-			if (field.FieldType.Equals(TEXT("TEXT"))) {
-				query = query + "'" + field.FieldValue + "', ";
-			}
-			else {
-				query = query + field.FieldValue + ", ";
-			}
-		}
-
-		query = query.Left(query.Len() - 2);
-		query = query + ");";
-
-		//LOGSQLITE(Warning, *query);
-
-		ExecSql(DatabaseName, query);
-
+	const FString* Filename = Databases.Find(DatabaseName);
+	if (Filename == nullptr)
+	{
+		LOGSQLITE(Error, *FString::Printf(TEXT("InsertRowsIntoTable - database '%s' is not registered."), *DatabaseName));
+		return;
 	}
+
+	sqlite3* db = nullptr;
+	if (sqlite3_open(TCHAR_TO_UTF8(**Filename), &db) != SQLITE_OK)
+	{
+		LOGSQLITE(Error, *FString::Printf(TEXT("InsertRowsIntoTable - DB Open failed: %s"),
+			db != nullptr ? *FString(UTF8_TO_TCHAR(sqlite3_errmsg(db))) : TEXT("unknown error")));
+		sqlite3_close(db);
+		return;
+	}
+
+	const FString quotedTableName = SQLiteQuoting::QuoteIdentifier(TableName);
+
+	// Each row is its own statement (rows may name different columns) and, as before,
+	// a failing row is logged and does not stop the remaining rows.
+	for (const FSQLiteTableRowSimulator& row : rowsOfFields)
+	{
+		if (row.rowsOfFields.Num() == 0)
+		{
+			continue;
+		}
+
+		TArray<FString> columns;
+		TArray<FString> placeholders;
+		for (int32 i = 0; i < row.rowsOfFields.Num(); i++)
+		{
+			columns.Add(SQLiteQuoting::QuoteIdentifier(row.rowsOfFields[i].FieldName));
+			placeholders.Add(FString::Printf(TEXT("?%d"), i + 1));
+		}
+
+		const FString query = FString::Printf(TEXT("INSERT INTO %s (%s) VALUES (%s);"),
+			*quotedTableName, *FString::Join(columns, TEXT(", ")), *FString::Join(placeholders, TEXT(", ")));
+
+		sqlite3_stmt* statement = nullptr;
+		int32 rc = sqlite3_prepare_v2(db, TCHAR_TO_UTF8(*query), -1, &statement, nullptr);
+
+		// Values are bound, never spliced. Non-TEXT values are bound as text too and take the
+		// column's numeric affinity, except the literal NULL, which binds an SQL NULL.
+		for (int32 i = 0; rc == SQLITE_OK && i < row.rowsOfFields.Num(); i++)
+		{
+			const FSQLiteTableField& field = row.rowsOfFields[i];
+			if (!field.FieldType.Equals(TEXT("TEXT")) && field.FieldValue.Equals(TEXT("NULL"), ESearchCase::IgnoreCase))
+			{
+				rc = sqlite3_bind_null(statement, i + 1);
+			}
+			else
+			{
+				FTCHARToUTF8 valueUtf8(*field.FieldValue);
+				rc = sqlite3_bind_text(statement, i + 1, valueUtf8.Get(), valueUtf8.Length(), SQLITE_TRANSIENT);
+			}
+		}
+
+		if (rc == SQLITE_OK)
+		{
+			rc = sqlite3_step(statement);
+		}
+
+		if (rc != SQLITE_DONE)
+		{
+			LOGSQLITE(Warning, *FString::Printf(TEXT("InsertRowsIntoTable - insert into '%s' failed: %s"),
+				*TableName, UTF8_TO_TCHAR(sqlite3_errmsg(db))));
+		}
+
+		sqlite3_finalize(statement);
+	}
+
+	sqlite3_close(db);
 }
 
 //--------------------------------------------------------------------------------------------------------------
