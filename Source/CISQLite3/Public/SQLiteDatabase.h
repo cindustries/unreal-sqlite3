@@ -31,9 +31,13 @@ struct CISQLITE3_API FSQLiteKeyValuePair
 		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SQLite Key Value Pair")
 		FString Key;
 
-	/** The value of the field */
+	/** The value of the field (empty when the field is NULL, see IsNull) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SQLite Key Value Pair")
 		FString Value;
+
+	/** True when the database value is NULL, to tell it apart from an empty string */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SQLite Key Value Pair")
+		bool IsNull = false;
 };
 
 USTRUCT(BlueprintType)
@@ -75,6 +79,7 @@ namespace SQLiteResultValueTypes
 		Integer,
 		Float,
 		Text,
+		Null,
 		UnsupportedValueType
 	};
 }
@@ -84,13 +89,14 @@ namespace SQLiteResultValueTypes
 struct SQLiteResultField
 {
 	FString StringValue;
-	double DoubleValue;
-	int64 IntValue;
+	double DoubleValue = 0.0;
+	int64 IntValue = 0;
 
 	FString Name;
-	SQLiteResultValueTypes::SQLiteResultValType Type;
+	SQLiteResultValueTypes::SQLiteResultValType Type = SQLiteResultValueTypes::UnsupportedValueType;
 
-	FString ToString()
+	/** Text form of the value; a NULL value yields an empty string. */
+	FString ToString() const
 	{
 		if (Type == SQLiteResultValueTypes::Text)
 			return StringValue;
@@ -112,7 +118,7 @@ struct SQLiteResultValue
 // The internal result object.
 struct SQLiteQueryResult
 {
-	bool Success;
+	bool Success = false;
 	FString ErrorMessage;
 	TArray<SQLiteResultValue> Results;
 };

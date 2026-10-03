@@ -265,6 +265,7 @@ FSQLiteQueryResult USQLiteDatabase::GetData(const FString& DatabaseName, const F
 			FSQLiteKeyValuePair outField;
 			outField.Key = field.Name;
 			outField.Value = field.ToString();
+			outField.IsNull = field.Type == SQLiteResultValueTypes::Null;
 
 			outRow.Fields.Add(outField);
 		}
@@ -731,8 +732,16 @@ SQLiteQueryResult USQLiteDatabase::RunQueryAndGetResults(FString DatabaseName, F
 
 	TArray<SQLiteResultValue> resultRows;
 
+	if (preparedStatement == nullptr)
+	{
+		// Empty or comment-only SQL prepares to no statement: nothing to run, no rows.
+		sqlite3_close(db);
+		result.Success = true;
+		return result;
+	}
+
 	for (sqlReturnCode = sqlite3_step(preparedStatement);
-		sqlReturnCode != SQLITE_DONE && sqlReturnCode == SQLITE_ROW;
+		sqlReturnCode == SQLITE_ROW;
 		sqlReturnCode = sqlite3_step(preparedStatement))
 	{
 		SQLiteResultValue row;
@@ -761,6 +770,9 @@ SQLiteQueryResult USQLiteDatabase::RunQueryAndGetResults(FString DatabaseName, F
 				val.DoubleValue = sqlite3_column_double(preparedStatement, c);
 				break;
 			case SQLITE_NULL:
+				// Kept in the row so callers can see the column; ToString() yields "".
+				val.Type = SQLiteResultValueTypes::Null;
+				break;
 			default:
 				val.Type = SQLiteResultValueTypes::UnsupportedValueType;
 			}
@@ -774,6 +786,16 @@ SQLiteQueryResult USQLiteDatabase::RunQueryAndGetResults(FString DatabaseName, F
 		resultRows.Add(row);
 	}
 
+	// Stepping stops on SQLITE_DONE when all rows were read; anything else is an error
+	// (constraint violation, busy, I/O, ...) and must not be reported as success.
+	result.Success = sqlReturnCode == SQLITE_DONE;
+	if (!result.Success)
+	{
+		result.ErrorMessage = "SQL error: " + FString(UTF8_TO_TCHAR(sqlite3_errmsg(db)));
+		LOGSQLITE(Error, *result.ErrorMessage);
+		LOGSQLITE(Error, *FString::Printf(TEXT("The attempted query was: %s"), *Query));
+	}
+
 	//////////////////////////////////////////////////////////////////////////
 	// Release the statement and close the connection
 	//////////////////////////////////////////////////////////////////////////
@@ -782,7 +804,6 @@ SQLiteQueryResult USQLiteDatabase::RunQueryAndGetResults(FString DatabaseName, F
 	sqlite3_close(db);
 
 	result.Results = resultRows;
-	result.Success = true;
 	return result;
 
 }
@@ -798,7 +819,13 @@ void USQLiteDatabase::AssignResultsToObjectProperties(const SQLiteResultValue& R
 		{
 			FProperty* targetProperty = propertyMap[field.Name];
 
-			if (field.Type == SQLiteResultValueTypes::Integer)
+			if (field.Type == SQLiteResultValueTypes::Null)
+			{
+				// No UE property type can hold "no value": leave the property as it was.
+				LOGSQLITE(Verbose, *FString::Printf(TEXT("Property '%s' left unchanged, the value is NULL"), *field.Name));
+			}
+
+			else if (field.Type == SQLiteResultValueTypes::Integer)
 			{
 				FInt64Property* int64prop = nullptr;
 				FIntProperty* int32prop = nullptr;
