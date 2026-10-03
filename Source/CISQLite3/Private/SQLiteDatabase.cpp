@@ -257,10 +257,10 @@ FSQLiteQueryResult USQLiteDatabase::GetData(const FString& DatabaseName, const F
 	result.Success = queryResult.Success;
 	result.ErrorMessage = queryResult.ErrorMessage;
 
-	for (auto row : queryResult.Results)
+	for (const SQLiteResultValue& row : queryResult.Results)
 	{
 		FSQLiteQueryResultRow outRow;
-		for (auto field : row.Fields)
+		for (const SQLiteResultField& field : row.Fields)
 		{
 			FSQLiteKeyValuePair outField;
 			outField.Key = field.Name;
@@ -813,7 +813,7 @@ SQLiteQueryResult USQLiteDatabase::RunQueryAndGetResults(FString DatabaseName, F
 void USQLiteDatabase::AssignResultsToObjectProperties(const SQLiteResultValue& ResultValue, UObject* ObjectToPopulate)
 {
 	auto propertyMap = CollectProperties(ObjectToPopulate);
-	for (SQLiteResultField field : ResultValue.Fields)
+	for (const SQLiteResultField& field : ResultValue.Fields)
 	{
 		if (propertyMap.Contains(field.Name))
 		{
