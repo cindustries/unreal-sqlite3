@@ -8,7 +8,7 @@
 #include "UObject/UnrealType.h"
 #include "SQLiteQuoting.h"
 
-#define LOGSQLITE(verbosity, text) UE_LOG(LogDatabase, verbosity, TEXT("SQLite: %s"), text)
+#define LOGSQLITE(verbosity, text) UE_LOG(LogCISQLite3, verbosity, TEXT("SQLite: %s"), text)
 
 TMap<FString, FString> USQLiteDatabase::Databases;
 

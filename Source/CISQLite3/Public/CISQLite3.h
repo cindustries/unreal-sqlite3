@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "Modules/ModuleManager.h"
 
-DECLARE_LOG_CATEGORY_EXTERN(LogDatabase, All, All);
+DECLARE_LOG_CATEGORY_EXTERN(LogCISQLite3, All, All);
 
 class FCISQLite3 : public IModuleInterface
 {

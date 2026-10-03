@@ -2,7 +2,7 @@
 
 #include "CISQLite3.h"
 
-DEFINE_LOG_CATEGORY(LogDatabase)
+DEFINE_LOG_CATEGORY(LogCISQLite3)
 
 #define LOCTEXT_NAMESPACE "FCISQLite3"
 
