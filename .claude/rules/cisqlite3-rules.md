@@ -49,6 +49,15 @@ Behavior-relevant = the `USQLiteDatabase` / `USQLiteBlueprintFunctionLibrary` wr
 query construction, the Blueprint nodes, error handling, the module and `Build.cs`, the
 `.uplugin`. Pure prose docs (`README.md`) are not.
 
+## Coordination — karr board (always in scope)
+
+Ticket coordination is the orchestrating agent's job, so `karr` is always in scope — just use it, no need to invoke the
+skill first. Git-native kanban; state lives in `refs/karr/*`; this repo has its own board. Full surface: `karr list
+--compact` · `karr board` · `karr show ID` · `karr create "Title" --priority high --body '…'` · `karr edit ID -a "note"` ·
+`karr move ID in-progress --claim NAME` — skill `kanban-issues-karr-coordination`. **Serialize board mutations when fanning
+out** — collect results, then loop `karr move`/`handoff`/`sync` sequentially. The board is internal; a public tracker is
+not a queue.
+
 ## Release — never without permission
 
 Building/compiling is fine anytime. Tagging, pushing, and cutting a GitHub release are
@@ -57,11 +66,10 @@ STRICTLY forbidden without the maintainer's explicit go-ahead — even if a plan
 
 ## Public issues — never act without instruction
 
-The GitHub issue tracker (github.com/cindustries/unreal-sqlite3/issues) carries real
-users' bug reports under the maintainer's account. **Never act on a public issue on your
-own initiative — not even to read it.** No listing, viewing, commenting, closing, or
-creating unless the user explicitly says to handle a specific issue; every write publishes
-under the maintainer's name.
+The GitHub issue tracker (github.com/cindustries/unreal-sqlite3/issues) carries real users' bug
+reports under the maintainer's account. **Never act on a public issue on your own initiative — not
+even to read it.** No listing, viewing, commenting, closing, or creating unless the user explicitly
+says to handle a specific issue; every write publishes under the maintainer's name.
 
 ## Hazards — read the mechanism, not the moral
 
@@ -78,6 +86,6 @@ under the maintainer's name.
 
 ## C++/UE conventions — reference, don't restate
 
-The amalgamation build model, the public surface, the name-vs-filename registry, the
-UTF-8/TCHAR boundary, and the UE4→UE5 conventions live in skill `cisqlite3-core`
-(force-loaded for `cisqlite3-*` agents). Do not duplicate that content here.
+The amalgamation build model, the public surface, the name-vs-filename registry, the UTF-8/TCHAR
+boundary, and the UE4→UE5 conventions live in skill `cisqlite3-core` (force-loaded for
+`cisqlite3-*` agents). Do not duplicate that content here.

@@ -1,3 +1,7 @@
 
 # Claude Code worktrees (claude --worktree / isolated agents) -- never commit
 /.claude/worktrees/
+
+# karr materialized task view -- never commit
+tasks/
+config.yml
