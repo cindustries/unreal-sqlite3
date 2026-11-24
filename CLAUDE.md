@@ -18,7 +18,7 @@ principle and lane are in `.claude/rules/cisqlite3-rules.md`.
 | Implement / refactor / debug / migrate wrapper code | `cisqlite3-worker` (default) |
 | Commits, `.uplugin` version bump, pre-release audit | `cisqlite3-release-manager` |
 
-The agents carry their knowledge via `briefing.skills` (see `.claude/agents/`); the main
+The agents carry their knowledge via `skills:` (see `.claude/agents/`); the main
 agent delegates rather than loading them. The architecture, public surface and UE5
 conventions live in skill `cisqlite3-core` under `.claude/skills/`; git/commit skills are
 shared in via skilletor (`.claude/skilletor.json`).

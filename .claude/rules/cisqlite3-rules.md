@@ -3,7 +3,7 @@
 Apply to every task in this repository unless explicitly overridden. Bias: caution over
 speed on non-trivial work; use judgment on trivial tasks. Loaded automatically at launch
 (same priority as `CLAUDE.md`). Subagents get their discipline from the skills
-force-loaded via `briefing.skills` — this file is for the orchestrating agent.
+force-loaded via `skills:` — this file is for the orchestrating agent.
 
 **CISQLite3 is an Unreal Engine 5 SQLite3 plugin.** UE4 is end-of-life; the repo is being
 migrated to UE5 and the old UE4 code stays in git history. Nothing should be built toward
@@ -31,7 +31,7 @@ This rule depends on whether the Agent/Task tool is available to you.
 - **You can spawn subagents** (orchestrating main agent): Do NOT touch behavior-relevant
   code yourself — delegate to `cisqlite3-worker`. Your lane: coordinate, inspect, plan,
   review diffs, edit non-behavioral docs. When in doubt, delegate. Why: only the
-  `cisqlite3-*` agents get their skills force-loaded via `briefing.skills`; you get no
+  `cisqlite3-*` agents get their skills force-loaded via `skills:`; you get no
   briefing and would touch internals with too little context.
 
   | Task | Agent |
