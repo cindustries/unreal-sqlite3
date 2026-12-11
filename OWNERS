@@ -1,0 +1,13 @@
+# path<TAB>owner; exact path wins, else the longest directory prefix
+Source/	cisqlite3-worker
+Config/	cisqlite3-worker
+Resources/	cisqlite3-worker
+CISQLite3.uplugin	cisqlite3-release-manager
+README.md	main
+LICENSE	main
+.claude/	main
+CLAUDE.md	main
+OWNERS	main
+.ack.md	main
+.gitignore	main
+.worktreeinclude	main
