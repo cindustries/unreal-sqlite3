@@ -1,0 +1,23 @@
+---
+class: standard
+completed: 2026-12-11T05:04:18Z
+created: 2026-12-09T19:30:54Z
+id: 1
+priority: medium
+started: 2026-12-11T05:04:18Z
+status: done
+tags:
+- claude-setup
+title: 'Claude setup: retire briefing — skills: in the agent frontmatter, drop briefing@getty'
+updated: 2026-12-11T05:04:22Z
+---
+
+Found by the hub house check (fleet-housecheck) on 2026-12-09: the briefing plugin is retired. Claude Code loads an agent's skills itself when they are listed as top-level `skills:` in its frontmatter.
+
+1. In `.claude/agents/cisqlite3-worker.md` and `.claude/agents/cisqlite3-release-manager.md` replace the `briefing:` block with a top-level `skills:` list in the frontmatter (same skills).
+2. Remove `briefing@getty` from `enabledPlugins` in `.claude/settings.json` (and a `briefing` marketplace if one is declared).
+3. Check that every listed skill resolves from `.claude/skills/` or an enabled plugin; Claude Code skips unresolved ones silently.
+
+Done when: fleet-housecheck reports no error for the repo.
+
+Done with the landing of the UE5 work on main (77d3355): briefing@getty dropped from settings.json, both agents carry skills:, ack-team check and housecheck green.
