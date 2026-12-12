@@ -1,0 +1,29 @@
+---
+class: standard
+created: 2026-12-12T00:03:40Z
+id: 5
+priority: medium
+status: todo
+tags:
+- review
+title: 'Modernization review: docs/modernization.md and triage of the old GitHub issues
+  and PR'
+updated: 2026-12-12T00:03:40Z
+---
+
+Goal: a short document `docs/modernization.md` the owner picks from; each picked item becomes its own card. No code changes in this card.
+
+Already visible in the code (confirm and extend):
+- Every call opens and closes the database file (`sqlite3_open` per function in SQLiteDatabase.cpp): slow, no transaction across calls.
+- The public API takes raw SQL strings and values are formatted into SQL (the README example too): quoting and injection risk; no parameter binding exposed.
+- No BLOB columns: needed for binary data and vectors.
+- Everything runs on the calling thread, usually the game thread; no async API (UE::Tasks plus delegate) for larger queries.
+- A static global registry `TMap<FString,FString> Databases` instead of a connection object or a subsystem (`UGameInstanceSubsystem`).
+- Errors are a bool plus a log line; Blueprint never sees the error text.
+- No prepared-statement reuse; no WAL, busy timeout or game-friendly PRAGMAs (`synchronous=NORMAL`).
+- `RelativeToGameContentDirectory`: the content directory is read-only in packaged builds; writable databases belong under `FPaths::ProjectSavedDir()`; a database shipped in a pak must be copied out first.
+- Any UE4 pattern still left (`GENERATED_UCLASS_BODY`, `UProperty`).
+
+Open GitHub items, all from the UE4 era (2017-2020): issues #7 (ExecSql bug), #8 (macOS), #9 (Linux warnings), #11 (PS4), #12 (narrowing in ToString), #13 (error on 4.21.2), PR #10 (Build.cs for 4.16+). For each: still relevant on UE5, fixed by which commit, proposal (comment and close, or keep). Acting on GitHub (comment, close, merge) only on the maintainer's word: it is public, under his account.
+
+Done when: the document is committed and every point has a recommendation and a rough size.
