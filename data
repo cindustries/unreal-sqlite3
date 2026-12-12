@@ -1,0 +1,22 @@
+---
+class: standard
+created: 2026-12-12T00:03:26Z
+id: 2
+priority: high
+status: todo
+tags:
+- ue58
+- build
+title: 'Target Unreal Engine 5.8: .uplugin, Build.cs, compile test on Windows'
+updated: 2026-12-12T00:03:26Z
+---
+
+Goal: CISQLite3 builds and loads on Unreal Engine 5.8, on the same platform list as the companion inference plugin (Win64 confirmed; further platforms pending the owner's decision).
+
+Plan:
+1. `CISQLite3.uplugin`: `EngineVersion` -> `5.8.0`.
+2. `CISQLite3.Build.cs`: look up `BuildSettingsVersion` and `EngineIncludeOrderVersion` in the 5.8 engine source (UnrealBuildTool) and use the newest named value 5.8 ships (V6 today, unless 5.8 adds one). No `Latest`: a future engine must not change the build silently. Keep `UndefinedIdentifierWarningLevel = Off` for the amalgamation; check whether 5.8 renamed that setting.
+3. Compile test in a host UE 5.8 C++ project on the owner's Windows machine (this Linux machine has no Unreal): Win64 Development Editor and Shipping. Forum reports say 5.8 installed builds reject plugin binaries from another 5.8.x patch: build against the exact patch in use and name it.
+4. README "Tested on": exactly the platforms that ran.
+
+Done when: clean compile (no warnings from wrapper code) for Win64 Editor and Shipping on 5.8; the report names the engine patch version and every platform that ran.
