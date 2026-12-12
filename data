@@ -1,0 +1,25 @@
+---
+class: standard
+created: 2026-12-12T00:03:35Z
+depends_on:
+- 3
+id: 4
+priority: high
+status: backlog
+tags:
+- sqlite
+- build
+title: Upgrade the vendored SQLite 3.13.0 (2016) to the current release
+updated: 2026-12-12T00:03:35Z
+---
+
+Goal: a current SQLite (security fixes, JSON built in, window functions, UPSERT, RETURNING, STRICT tables) and a base new enough for a vector extension. Vendored today: 3.13.0 from 2016.
+
+Plan:
+1. Check the newest release on sqlite.org/download.html at the time of the work (secondary sources say 3.54.1 from October 2026; sqlite.org itself confirmed 3.53.4 on 2026-12-12). Record version and the SHA3-256 from the download page.
+2. Replace the three vendored files together: `Private/sqlite3.c`, `Public/sqlite3.h`, `Public/sqlite3ext.h`. Never hand-edit them.
+3. Compile options go into Build.cs definitions, each with a one-line reason, never into the amalgamation: `SQLITE_THREADSAFE` (decide with the threading point of the review card), `SQLITE_DQS=0`, `SQLITE_ENABLE_FTS5`, `SQLITE_OMIT_LOAD_EXTENSION` (consoles and mobile forbid dynamic loading; statically compiled extensions do not need it), `SQLITE_OMIT_DEPRECATED`.
+4. Check that no wrapper call breaks across the jump (`sqlite3_prepare_v2` stays; consider `sqlite3_prepare_v3`).
+5. Riskiest point, report it first: the engine ships its own SQLite (`SQLiteCore`). Check on 5.8 whether both sets of `sqlite3_*` symbols can clash when a project links both (monolithic Shipping builds especially).
+
+Done when: test harness green, Windows compile test green, version and checksum in README and the core skill.
