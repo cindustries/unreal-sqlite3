@@ -1,0 +1,24 @@
+---
+class: standard
+created: 2026-12-12T00:03:51Z
+depends_on:
+- 6
+id: 7
+priority: medium
+status: backlog
+tags:
+- api
+- vector
+title: BLOB columns and float-vector conversion (float32 little-endian)
+updated: 2026-12-12T00:03:51Z
+---
+
+Goal: binary columns, and vectors as binary data.
+
+- Read and write BLOB: `TArray<uint8>` in C++, byte array in Blueprint.
+- Helpers `TArray<float>` <-> BLOB as packed float32 little-endian (the layout sqlite-vec reads); reject a length that is not a multiple of 4; return the dimension.
+- The Blueprint result path turns every value into a string (`ToString()`); a BLOB must not go that way.
+
+Shared contract with the companion inference plugin (neither plugin depends on the other): an embedding is a float32 array of fixed dimension per model, L2-normalized, stored as a float32 little-endian BLOB, with the model id stored next to it so vectors of different models never mix.
+
+Done when: round-trip tests (empty, large, float vectors, NaN rejected) are green.
