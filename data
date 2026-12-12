@@ -1,0 +1,22 @@
+---
+class: standard
+created: 2026-12-12T00:04:06Z
+depends_on:
+- 2
+- 4
+- 9
+id: 10
+priority: low
+status: backlog
+tags:
+- release
+title: 'Release: version bump, README rewrite, honest Tested on'
+updated: 2026-12-12T00:04:06Z
+---
+
+- Version in `.uplugin`: proposal 2.0 (new SQLite, new API); decide `IsBetaVersion`.
+- README: UE 5.8, installation, old and new API, vector example, "Tested on" with exactly the platforms that ran.
+- Remove stale links (the freenode IRC channel is gone; check the conflict.industries URLs).
+- Tag, push and GitHub release only on the maintainer's word.
+
+Done when: release audit clean and the maintainer has the release-ready tree.
