@@ -1,0 +1,26 @@
+---
+class: standard
+created: 2026-12-12T00:03:46Z
+depends_on:
+- 4
+- 5
+id: 6
+priority: medium
+status: backlog
+tags:
+- api
+title: Persistent connection, parameter binding and transactions (new API beside the
+  old one)
+updated: 2026-12-12T00:03:46Z
+---
+
+Goal: a connection that stays open, values bound as parameters, and explicit transactions: the base for fast bulk writes and for vectors.
+
+Sketch (adjust to the review card's decisions):
+- `OpenDatabase(Path, Flags) -> USQLiteConnection*` (or a handle in a subsystem) and `Close`; WAL and a busy timeout by default.
+- `Prepare(SQL)`, `Bind(index or name, int64 / double / text / blob / null)`, `Step`, `Reset`, `Finalize`; for Blueprint `ExecuteWithParams(SQL, TArray<FSQLiteValue>)`.
+- `BeginTransaction` / `Commit` / `Rollback`.
+- The old static API keeps working (on top of the new one, or untouched): no breaking change in this card.
+- Threading: one connection per thread or one serialized connection; document which.
+
+Done when: native and automation tests cover open, bind, step, transaction and rollback; the old API's tests stay green.
