@@ -1,0 +1,27 @@
+---
+class: standard
+created: 2026-12-12T00:03:56Z
+depends_on:
+- 4
+id: 8
+priority: medium
+status: backlog
+tags:
+- vector
+- research
+title: 'Spike: sqlite-vec compiled into the module, decision note against SQLite vec1'
+updated: 2026-12-12T00:03:56Z
+---
+
+Goal: choose the vector engine with evidence before building the API.
+
+Candidate: sqlite-vec (github.com/asg017/sqlite-vec), MIT / Apache-2.0, one C file; stable 0.1.9 from 2026-03-31, 0.1.10 alphas since. Check the releases at work time, pin a tag and a checksum. `vec0` virtual table, brute-force KNN, float32 / int8 / bit vectors, metadata columns for filtering.
+Alternative: SQLite's own vec1 (sqlite.org/vec1), 0.7 in July 2026; its ANN index (IVFADC/OPQ) needs training, a mode without training is planned. Note its state at work time.
+
+Plan:
+1. Vendor `sqlite-vec.c` / `sqlite-vec.h` beside the amalgamation in `Private/`, compiled as its own unit with `SQLITE_CORE` defined, registered once at module startup with `sqlite3_auto_extension` on `sqlite3_vec_init`. No dynamic loading, so `SQLITE_OMIT_LOAD_EXTENSION` can stay on.
+2. Compile with MSVC for Win64 and for the platform list; check the SIMD defines (AVX, NEON): off or gated per platform.
+3. Measure in the native harness: 10k and 100k vectors of dimension 384 and 768, KNN with k=10: latency and database size.
+4. Decision note in `docs/`: sqlite-vec, vec1, or plain BLOBs with brute force in C++.
+
+Done when: the note with numbers is committed and the harness has a `vec0` smoke test.
