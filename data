@@ -1,0 +1,26 @@
+---
+class: standard
+created: 2026-12-12T00:04:00Z
+depends_on:
+- 7
+- 8
+id: 9
+priority: medium
+status: backlog
+tags:
+- api
+- vector
+title: 'Vector API in C++ and Blueprint: vector tables, upsert, KNN query'
+updated: 2026-12-12T00:04:00Z
+---
+
+Goal: vector search for C++ and Blueprint on top of the chosen engine.
+
+- Create a vector table: name, dimension, distance (cosine or L2), optional metadata columns.
+- `Upsert(id, vector, metadata)`, `Delete(id)`.
+- `Query(vector, k, optional filter)` -> array of {id, distance, metadata}.
+- Store the model id and dimension per table; a vector from another model or of another dimension is rejected with a clear error.
+- An async variant for large queries, per the review card.
+- Blueprint nodes and one C++ example in the README.
+
+Done when: native and automation tests are green and the example runs in the Windows host project.
