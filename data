@@ -1,0 +1,21 @@
+---
+class: standard
+created: 2026-12-12T00:03:30Z
+id: 3
+priority: high
+status: todo
+tags:
+- tests
+title: 'Test harness: CMake/CTest for the SQLite side, Automation tests for the wrapper'
+updated: 2026-12-12T00:03:30Z
+---
+
+Goal: tests before anything bigger changes (SQLite upgrade, new API), so regressions show. Today the only check is a compile test.
+
+Plan:
+1. `tests/native/`: a CMake/CTest project that compiles `Source/CISQLite3/Private/sqlite3.c` with the same defines as the module: open/close, create table, insert/select with UTF-8 text, NULL columns, int64 bounds. Runs on this Linux machine and on Windows. Later cards add BLOB and vector cases here.
+2. Unreal Automation Tests for the wrapper (`IMPLEMENT_SIMPLE_AUTOMATION_TEST` under `WITH_DEV_AUTOMATION_TESTS`): RegisterDatabase, GetData/GetDataBP, GetDataIntoObject, CreateTable/InsertRowsIntoTable, the quoting fixes of 78fe2f8. Run on Windows via `UnrealEditor-Cmd <host>.uproject -ExecCmds="Automation RunTests CISQLite3;Quit" -unattended`.
+3. Pin any test framework to a checked tag; no Bash-only step (Windows is the main build machine).
+4. Write the check command into CLAUDE.md and the core skill.
+
+Done when: CTest green on Linux; Automation tests pass on Windows, or are listed as not run with the reason.
